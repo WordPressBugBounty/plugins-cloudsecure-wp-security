@@ -372,12 +372,12 @@ class CloudSecureWP_CAPTCHA extends CloudSecureWP_Common {
 	/**
 	 * パスワードリセットフォーム画像認証チェック
 	 */
-	public function allow_password_reset( $allow_reset, $user_id ) {
+	public function lostpassword_post() {
 		if ( $this->check_captcha() ) {
-			return $allow_reset;
+			return;
 		}
 
-		return $this->get_captcha_error();
+		add_filter( 'allow_password_reset', array( $this, 'get_captcha_error' ) );
 	}
 
 	/**

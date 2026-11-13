@@ -268,7 +268,7 @@ class CloudSecureWP extends CloudSecureWP_Common {
 
 				if ( $this->captcha->is_lost_password_form_enabled() ) {
 					add_filter( 'lostpassword_form', array( $this->captcha, 'lostpassword_form' ) );
-					add_filter( 'allow_password_reset', array( $this->captcha, 'allow_password_reset' ), 10, 2 );
+					add_action( 'lostpassword_post', array( $this->captcha, 'lostpassword_post' ) );
 				}
 
 				if ( $this->captcha->is_register_form_enabled() ) {

@@ -3,7 +3,7 @@ Contributors: xserverjp, cloudsecure
 Tags: security, login lock, brute force, anti-spam, waf
 Requires at least: 5.3.15
 Tested up to: 7.1
-Stable tag: 1.4.18
+Stable tag: 1.4.19
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -107,6 +107,9 @@ WordPress、プラグイン、テーマの更新が必要になったとき、Wo
 [CloudSecure WP Security FAQ](https://wpplugin.cloudsecure.ne.jp/cloudsecure_wp_security/faq.php)
 
 == Changelog ==
+
+= 1.4.19 =
+* 画像認証追加機能で新規ユーザー登録時の本人宛てメールが送信されない不具合を修正
 
 = 1.4.18 =
 * シンプルWAF機能の特定のリクエストに対する処理を改善
