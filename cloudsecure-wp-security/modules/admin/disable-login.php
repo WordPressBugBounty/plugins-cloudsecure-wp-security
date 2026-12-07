@@ -96,7 +96,7 @@ class CloudSecureWP_Admin_Disable_Login extends CloudSecureWP_Admin_Common {
 			<h1 class="title-block-title">ログイン無効化</h1>
 		</div>
 		<div class="title-bottom-text">
-			指定した期間内にログイン失敗回数が指定した回数に達した場合、指定した時間ログインを無効化（ブロック）します。
+			短期間にログイン失敗が続いたアクセス元からのログインを、一定時間無効化します。
 		</div>
 		<?php
 	}

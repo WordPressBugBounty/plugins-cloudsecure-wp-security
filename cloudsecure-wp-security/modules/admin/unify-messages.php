@@ -70,7 +70,7 @@ class CloudSecureWP_Admin_Unify_Messages extends CloudSecureWP_Admin_Common {
 			<h1 class="title-block-title">ログインエラーメッセージ統一</h1>
 		</div>
 		<div class="title-bottom-text">
-			ログインに関するエラーメッセージについて、ユーザー名、パスワード、画像認証のどれを間違えても同一のメッセージを表示します。
+			ログイン時に、ユーザー名、パスワードのどちらを間違えても同一のエラーメッセージを表示し、ログイン情報の推測を防ぎます。
 		</div>
 		<?php
 	}

@@ -71,7 +71,7 @@ class CloudSecureWP_Admin_Disable_Access_System_File extends CloudSecureWP_Admin
 			<h1 class="title-block-title">設定ファイルアクセス防止</h1>
 		</div>
 		<div class="title-bottom-text">
-			「wp-config.php」等の設定ファイルへのアクセスを検知すると、403エラー（Forbidden）を返します。
+			重要な設定ファイルへの直接アクセスを防ぎ、403エラー（Forbidden）を表示することで、機密情報が外部に漏えいするリスクを抑えます。
 		</div>
 		<?php
 	}

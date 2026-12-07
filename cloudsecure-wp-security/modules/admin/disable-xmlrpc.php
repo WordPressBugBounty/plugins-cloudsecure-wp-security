@@ -104,7 +104,7 @@ class CloudSecureWP_Admin_Disable_XMLRPC extends CloudSecureWP_Admin_Common {
 			<h1 class="title-block-title">XML-RPC無効化</h1>
 		</div>
 		<div class="title-bottom-text">
-			XML-RPC機能、またはピンバック機能を無効にし、XML-RPC経由での不正ログインを防ぎます。
+			XML-RPC機能を無効化し、XML-RPC経由での不正ログインを防ぎます。
 		</div>
 		<?php
 	}

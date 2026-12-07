@@ -135,7 +135,7 @@ wp cldsec-wp-security enable unify-messages
 
 ### two-factor-authentication (2段階認証)
 ```bash
-wp cldsec-wp-security enable two-factor-authentication --enabled_roles=administrator,editor --xmlrpc_login=1
+wp cldsec-wp-security enable two-factor-authentication --enabled_roles=administrator,editor --required_roles=editor --skip_ips=203.0.113.10,198.51.100.0/24 --xmlrpc_login=1
 ```
 
 **設定項目と設定可能な値:**
@@ -143,9 +143,14 @@ wp cldsec-wp-security enable two-factor-authentication --enabled_roles=administr
 | オプション         | 説明                              | 設定可能な値                                               |
 |--------------------|----------------------------------|-----------------------------------------------------------|
 | --enabled_roles    | 2段階認証が有効な権限グループ      | administrator, editor など(カンマ区切り、カスタム権限も含む)  |
+| --required_roles   | 2段階認証の設定が必須の権限グループ | administrator, editor など(カンマ区切り、カスタム権限も含む)  |
+| --skip_ips         | 除外IPアドレス                      | IPアドレス、または CIDR 表記(カンマ区切り、IPv6 も可)         |
 | --xmlrpc_login     | XML-RPC経由のログイン制限          | 0(許可), 1(拒否)                                           |
 
 **注意事項:**
+- `required_roles` に指定した権限グループのユーザーは、2段階認証が未設定の場合、ログイン時にメールでの本人確認と2段階認証の設定が必要になります。`enabled_roles` に含まれていなくても有効になります。
+- `required_roles` を省略した場合、必須の設定は変更しません。`--required_roles=` のように空で指定すると、必須の権限グループがなくなります（`skip_ips` も、空で指定するとなくなります）。
+- `skip_ips` に指定したIPアドレスからのログインには、2段階認証を適用しません（認証コードの要求、必須の権限グループへの設定の要求、XML-RPC経由のログインの拒否のいずれも行いません）。
 - `xmlrpc_login` のデフォルト値は `1`（拒否）です。2段階認証が有効な権限グループのユーザーに対して、XML-RPC経由のログインをすべて拒否します。
 - statusコマンドやenableコマンド実行時のレスポンスには、設定項目に加えて`user_registrations`項目も含まれます。この項目には各ユーザーの2段階認証設定状況(1:設定済、0:未設定)が表示されます。
 
@@ -158,7 +163,9 @@ wp cldsec-wp-security enable two-factor-authentication --enabled_roles=administr
     "status": "enabled",
     "configuration": {
       "xmlrpc_login": "1",
+      "skip_ips": ["203.0.113.10", "198.51.100.0/24"],
       "enabled_roles": "editor",
+      "required_roles": "editor",
       "user_registrations": "user1:0,user2:0,user3:1"
     }
   }
@@ -318,6 +325,53 @@ wp cldsec-wp-security enable server-error-notification --email_notification=1
 | --email_notification   | メールで通知する        | 0(通知しない), 1(通知する)    |
 
 ## 特別なコマンド
+
+### 2段階認証の専用操作
+
+#### ユーザーごとの状態の取得
+```bash
+wp cldsec-wp-security two-factor-authentication list-users
+```
+
+**説明:**
+全ユーザーの2段階認証の区分(mode)・設定状況(registered)・認証方法(method)を取得します。
+mode は required(必須), optional(任意), disabled(無効)、method は app(認証アプリ), email(メール) です(未設定の場合は空文字)。
+2段階認証機能が無効の場合はエラーを返します。
+
+**レスポンス例:**
+```json
+{
+  "result": "success",
+  "data": {
+    "users": [
+      { "user_id": 1, "user_login": "admin", "mode": "required", "registered": true, "method": "app" },
+      { "user_id": 12, "user_login": "user1", "mode": "optional", "registered": false, "method": "" }
+    ]
+  }
+}
+```
+
+#### ユーザーの登録情報の削除
+```bash
+wp cldsec-wp-security two-factor-authentication delete-registration <user_id>
+```
+
+**説明:**
+指定したユーザーの2段階認証の登録情報(認証方法とリカバリーコード)を削除します。`<user_id>` にはユーザーIDを指定します(ユーザー名やメールアドレスでは指定できません)。ユーザーIDは `list-users` で確認できます。
+管理者のユーザーも対象にできます。対象のユーザーのログイン状態は破棄しません。
+2段階認証機能が無効の場合はエラーを返します。
+
+**レスポンス例:**
+```json
+{
+  "result": "success",
+  "data": {
+    "message": "user1 の2段階認証の登録情報をリセットしました。",
+    "user_id": 12,
+    "user_login": "user1"
+  }
+}
+```
 
 ### REST API無効化の専用操作
 

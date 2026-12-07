@@ -154,6 +154,8 @@ class CloudSecureWP extends CloudSecureWP_Common {
 
 			add_action( 'wp_login', array( $this->login_log, 'wp_login' ), 1, 1 );
 			add_action( 'wp_login', array( $this->two_factor_authentication, 'cleanup_expired_sessions' ), 2, 0 );
+			add_action( 'deleted_user', array( $this->two_factor_authentication, 'delete_login_setup_request' ), 10, 1 );
+			add_action( 'profile_update', array( $this->two_factor_authentication, 'delete_login_setup_request_on_account_change' ), 10, 2 );
 			add_action( 'xmlrpc_call', array( $this->login_log, 'xmlrpc_call' ), 10 );
 			add_action( 'wp_login_failed', array( $this->login_log, 'wp_login_failed' ), 20, 2 );
 
@@ -283,6 +285,11 @@ class CloudSecureWP extends CloudSecureWP_Common {
 				add_action( 'wp_ajax_cloudsecurewp_generate_key_and_send_email', array( $this->two_factor_authentication, 'ajax_generate_key_and_send_email' ) );
 				add_action( 'wp_ajax_cloudsecurewp_verify_auth_code', array( $this->two_factor_authentication, 'ajax_verify_auth_code' ) );
 				add_action( 'wp_ajax_cloudsecurewp_generate_recovery_codes', array( $this->two_factor_authentication, 'ajax_generate_recovery_codes' ) );
+				add_action( 'wp_ajax_cloudsecurewp_reset_registration', array( $this->two_factor_authentication, 'ajax_reset_registration' ) );
+
+				if ( is_admin() ) {
+					add_action( 'admin_notices', array( $this->two_factor_authentication, 'admin_notice_registration_reset' ) );
+				}
 			}
 
 			if ( $this->two_factor_authentication->is_enabled() && 'xmlrpc.php' !== basename( sanitize_text_field( $_SERVER['SCRIPT_NAME'] ) ) && ! is_admin() ) {
@@ -290,12 +297,18 @@ class CloudSecureWP extends CloudSecureWP_Common {
 				add_filter( 'wp_login_errors', array( $this->two_factor_authentication, 'filter_login_errors' ), 10, 1 );
 				// id・passの認証
 				add_filter( 'authenticate', array( $this->two_factor_authentication, 'two_factor_disable_login_check' ), 100, 3 );
+				add_action( 'wp_authenticate', array( $this->two_factor_authentication, 'mark_signon_started' ), 10, 0 );
 				add_filter( 'authenticate', array( $this->two_factor_authentication, 'block_auth_cookies_for_2fa_user' ), PHP_INT_MAX, 3 );
 				add_action( 'set_auth_cookie', array( $this->two_factor_authentication, 'collect_auth_cookie_tokens' ), 10, 1 );
 				add_action( 'set_logged_in_cookie', array( $this->two_factor_authentication, 'collect_auth_cookie_tokens' ), 10, 1 );
 				add_action( 'wp_login', array( $this->two_factor_authentication, 'maybe_show_two_factor_login' ), 0, 2 );
 				// 2FAコードの認証
 				add_action( 'login_form_cloudsecurewp_validate_2fa', array( $this->two_factor_authentication, 'validate_two_factor_login' ) );
+				// 必須で未設定のユーザーの、メールでの本人確認とログイン画面の中での設定
+				add_action( 'login_form_cloudsecurewp_2fa_setup', array( $this->two_factor_authentication, 'handle_login_setup' ) );
+				add_filter( 'login_message', array( $this->two_factor_authentication, 'filter_login_setup_message' ), 10, 1 );
+				// ログインエラーメッセージ統一（優先度10）の後に、設定用リンクの期限切れの案内へ差し替える
+				add_filter( 'login_errors', array( $this->two_factor_authentication, 'restore_setup_expired_message' ), 11, 1 );
 				add_action( 'wp_login', array( $this->two_factor_authentication, 'redirect_if_not_two_factor_authentication_registered' ), 10, 2 );
 			}
 
@@ -306,6 +319,12 @@ class CloudSecureWP extends CloudSecureWP_Common {
 			if ( $this->two_factor_authentication->is_enabled() && is_admin() && current_user_can( 'administrator' ) ) {
 				add_filter( 'manage_users_columns', array( $this->two_factor_authentication, 'add_2factor_state_2user_list' ) );
 				add_action( 'manage_users_custom_column', array( $this->two_factor_authentication, 'show_2factor_state_2user_list' ), 10, 3 );
+				// 管理者による、ユーザーの2段階認証の登録情報の削除
+				$two_factor_user_list = $this->two_factor_authentication->get_user_list();
+				add_action( 'admin_post_cloudsecurewp_delete_2fa_registration', array( $two_factor_user_list, 'handle_delete' ) );
+				add_action( 'admin_notices', array( $two_factor_user_list, 'admin_notices' ) );
+				add_action( 'admin_footer-users.php', array( $two_factor_user_list, 'print_modal' ) );
+				add_filter( 'removable_query_args', array( $two_factor_user_list, 'removable_query_args' ) );
 			}
 		}
 
@@ -396,8 +415,9 @@ class CloudSecureWP extends CloudSecureWP_Common {
 		add_submenu_page( $slug, 'サーバーエラー通知', 'サーバーエラー通知', 'manage_options', $slug . '_server_error_notification', array( $this, 'm_server_error_notification' ) );
 		add_submenu_page( $slug, 'ログイン履歴', 'ログイン履歴', 'manage_options', $slug . '_login_log', array( $this, 'm_login_log' ) );
 
-		if ( $this->two_factor_authentication->is_enabled_on_screen() ) {
-			add_menu_page( '2段階認証の設定', '2段階認証の設定', 'read', $slug . '_two_factor_authentication_registration', array( $this, 'm_two_factor_authentication_registration' ), 'dashicons-lock', 72 );
+		if ( $this->two_factor_authentication->is_enabled_on_screen() && $this->two_factor_authentication->can_view_registration_on_screen( wp_get_current_user() ) ) {
+			$hook = add_menu_page( '2段階認証の設定', '2段階認証の設定', 'read', $slug . '_two_factor_authentication_registration', array( $this, 'm_two_factor_authentication_registration' ), 'dashicons-lock', 72 );
+			add_action( 'load-' . $hook, array( $this, 'guard_two_factor_authentication_registration' ) );
 		}
 	}
 
@@ -558,6 +578,17 @@ class CloudSecureWP extends CloudSecureWP_Common {
 	public function m_two_factor_authentication_registration(): void {
 		require_once 'admin/two-factor-authentication-registration.php';
 		new CloudSecureWP_Admin_Two_Factor_Authentication_Registration( $this->info, $this->two_factor_authentication );
+	}
+
+	/**
+	 * load-{hook} アクション: 2段階認証の設定画面を表示できるユーザーかを、出力の前に確認
+	 *
+	 * @return void
+	 */
+	public function guard_two_factor_authentication_registration(): void {
+		if ( ! $this->two_factor_authentication->is_enabled() || ! $this->two_factor_authentication->can_view_registration( wp_get_current_user() ) ) {
+			wp_die( 'この画面を表示する権限がありません。', '', array( 'response' => 403 ) );
+		}
 	}
 
 	/**
@@ -742,6 +773,10 @@ class CloudSecureWP extends CloudSecureWP_Common {
 
 		if ( version_compare( $old_version, '1.4.12' ) < 0 ) {
 			$this->waf->migrate_waf_backtrack_error_default();
+		}
+
+		if ( version_compare( $old_version, '1.4.20' ) < 0 ) {
+			add_action( 'init', array( $this->two_factor_authentication, 'initialize_roles_option' ) );
 		}
 
 		$this->config->set( 'version', $now_version );

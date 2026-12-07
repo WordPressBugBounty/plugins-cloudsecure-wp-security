@@ -181,6 +181,7 @@ class CloudSecureWP_CLI_Enable extends CloudSecureWP_CLI_Base {
 			switch ( $feature_name ) {
 				case 'two-factor-authentication':
 					$valid_keys[] = 'enabled_roles';
+					$valid_keys[] = 'required_roles';
 					break;
 
 				case 'server-error-notification':
@@ -517,6 +518,14 @@ class CloudSecureWP_CLI_Enable extends CloudSecureWP_CLI_Base {
 		// 特別設定を抽出
 		$special_settings = $this->process_special_settings( $settings );
 
+		// 2段階認証の「必須」の権限グループは、有効な権限グループと揃えて保存するため本体の保存処理に任せる
+		$required_roles_key = self::SPECIAL_SETTING_KEYS['TWO_FACTOR_REQUIRED_ROLES'];
+		$required_roles     = null;
+		if ( array_key_exists( $required_roles_key, $special_settings ) ) {
+			$required_roles = is_array( $special_settings[ $required_roles_key ] ) ? $special_settings[ $required_roles_key ] : array();
+			unset( $special_settings[ $required_roles_key ] );
+		}
+
 		// 特別設定をWordPressオプションとして保存
 		if ( ! empty( $special_settings ) ) {
 			$save_results = $this->save_special_settings( $special_settings );
@@ -536,6 +545,22 @@ class CloudSecureWP_CLI_Enable extends CloudSecureWP_CLI_Base {
 					'success' => false,
 					'error'   => '設定の保存に失敗しました。機能を無効にしました: ' . implode( ', ', $failed_settings ),
 				);
+			}
+		}
+
+		// 2段階認証: --enabled_roles 省略時は対象ロールのオプションを既定値（全ロール）で実体化
+		if ( 'two-factor-authentication' === $this->current_feature['name']
+			&& ! isset( $special_settings[ self::SPECIAL_SETTING_KEYS['TWO_FACTOR_ENABLED_ROLES'] ] )
+			&& method_exists( $this->current_feature['instance'], 'initialize_roles_option' ) ) {
+			$this->current_feature['instance']->initialize_roles_option();
+		}
+
+		// 2段階認証: 「必須」の権限グループを保存し、有効な権限グループから外れたものは必須からも外す
+		if ( 'two-factor-authentication' === $this->current_feature['name'] ) {
+			if ( null !== $required_roles && method_exists( $this->current_feature['instance'], 'update_required_roles' ) ) {
+				$this->current_feature['instance']->update_required_roles( $required_roles );
+			} elseif ( method_exists( $this->current_feature['instance'], 'prune_required_roles' ) ) {
+				$this->current_feature['instance']->prune_required_roles();
 			}
 		}
 
@@ -722,6 +747,16 @@ class CloudSecureWP_CLI_Enable extends CloudSecureWP_CLI_Base {
 					'validator'     => 'validate_wordpress_roles',
 					'error_message' => '2段階認証が有効な権限グループには有効なWordPressユーザー権限を指定してください。',
 				),
+				'required_roles' => array(
+					'type'          => 'custom',
+					'validator'     => 'validate_required_roles',
+					'error_message' => '2段階認証が必須の権限グループには有効なWordPressユーザー権限を指定してください。',
+				),
+				'skip_ips' => array(
+					'type'          => 'custom',
+					'validator'     => 'validate_skip_ips',
+					'error_message' => '除外IPアドレスには、IPアドレスまたは CIDR 表記（例: 198.51.100.0/24）を指定してください。',
+				),
 				'xmlrpc_login' => array(
 					'type'           => 'select',
 					'allowed_values' => array( '0', '1' ),
@@ -848,6 +883,35 @@ class CloudSecureWP_CLI_Enable extends CloudSecureWP_CLI_Base {
 		}
 
 		return true;
+	}
+
+	/**
+	 * 2段階認証が必須の権限グループのバリデーション
+	 *
+	 * @param array $roles
+	 * @return bool
+	 */
+	private function validate_required_roles( $roles ) {
+		$is_valid = $this->validate_wordpress_roles( $roles );
+
+		// エラーメッセージは設定項目ごとの文言（error_message）を使う
+		$this->wordpress_roles_error_message = null;
+
+		return $is_valid;
+	}
+
+	/**
+	 * 除外IPアドレス（2段階認証を適用しない接続元）のバリデーション
+	 *
+	 * @param array $ips
+	 * @return bool
+	 */
+	private function validate_skip_ips( $ips ) {
+		if ( ! is_array( $ips ) || ! method_exists( $this->current_feature['instance'], 'are_valid_skip_ips' ) ) {
+			return false;
+		}
+
+		return $this->current_feature['instance']->are_valid_skip_ips( $ips );
 	}
 
 	/**

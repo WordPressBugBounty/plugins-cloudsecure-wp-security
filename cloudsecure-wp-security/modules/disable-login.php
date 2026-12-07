@@ -16,6 +16,7 @@ class CloudSecureWP_Disable_Login extends CloudSecureWP_Common {
 	private const TABLE_NAME         = 'cloudsecurewp_login';
 	private const ERROR_CODE         = 'cloudsecurewp_disable_login_error';
 	private $login_status            = self::LOGIN_STATUS_FAILED;
+	private $uncounted_denial_user   = null;
 	private $config;
 
 	function __construct( array $info, CloudSecureWP_Config $config ) {
@@ -239,6 +240,41 @@ class CloudSecureWP_Disable_Login extends CloudSecureWP_Common {
 	}
 
 	/**
+	 * 失敗回数に数えない拒否（2段階認証による拒否など）を記録する
+	 * WordPress 5.4 未満は wp_login_failed にエラーが渡されないため、拒否した側がここで知らせる
+	 *
+	 * @param string $user_name
+	 * @return void
+	 */
+	public function mark_uncounted_denial( $user_name ): void {
+		$this->uncounted_denial_user = (string) $user_name;
+	}
+
+	/**
+	 * 失敗回数に数えない拒否の記録を消す
+	 *
+	 * @return void
+	 */
+	public function clear_uncounted_denial(): void {
+		$this->uncounted_denial_user = null;
+	}
+
+	/**
+	 * 今回のログイン失敗が、失敗回数に数えない拒否かどうか
+	 *
+	 * @param string        $user_name
+	 * @param WP_Error|null $error
+	 * @return bool
+	 */
+	public function is_uncounted_denial( $user_name, $error = null ): bool {
+		if ( is_wp_error( $error ) ) {
+			return 'xmlrpc_login_denied' === $error->get_error_code();
+		}
+
+		return null !== $this->uncounted_denial_user && (string) $user_name === $this->uncounted_denial_user;
+	}
+
+	/**
 	 * wp_login_failed
 	 *
 	 * @param string        $user_name
@@ -247,7 +283,7 @@ class CloudSecureWP_Disable_Login extends CloudSecureWP_Common {
 	 */
 	public function wp_login_failed( $user_name, $error = null ): void {
 		// 2段階認証のXML-RPCログイン拒否の場合はカウントしない
-		if ( is_wp_error( $error ) && $error->get_error_code() === 'xmlrpc_login_denied' ) {
+		if ( $this->is_uncounted_denial( $user_name, $error ) ) {
 			return;
 		}
 
@@ -321,6 +357,8 @@ class CloudSecureWP_Disable_Login extends CloudSecureWP_Common {
 	 */
 	public function authenticate( $user, $user_name, $password ) {
 		if ( isset( $_SERVER['REQUEST_METHOD'] ) && 'POST' === $_SERVER['REQUEST_METHOD'] && $this->is_disable() ) {
+			// ログイン無効の拒否に置き換わるので、先に記録された「数えない拒否」は取り消す
+			$this->clear_uncounted_denial();
 			return new WP_Error( self::ERROR_CODE, 'ログイン失敗回数が上限に達したためログインが無効化されました。' );
 		}
 		return $user;

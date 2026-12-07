@@ -19,6 +19,7 @@ require_once __DIR__ . '/commands/class-cloudsecure-wp-cli-status.php';
 require_once __DIR__ . '/commands/class-cloudsecure-wp-cli-disable.php';
 require_once __DIR__ . '/commands/class-cloudsecure-wp-cli-enable.php';
 require_once __DIR__ . '/commands/class-cloudsecure-wp-cli-disable-restapi.php';
+require_once __DIR__ . '/commands/class-cloudsecure-wp-cli-two-factor-authentication.php';
 
 /**
  * CloudSecure WP Security CLI Commands Registration
@@ -36,6 +37,7 @@ class CloudSecureWP_CLI_Main {
 		WP_CLI::add_command( 'cldsec-wp-security disable', 'CloudSecureWP_CLI_Disable' );
 		WP_CLI::add_command( 'cldsec-wp-security enable', 'CloudSecureWP_CLI_Enable' );
 		WP_CLI::add_command( 'cldsec-wp-security disable-restapi', 'CloudSecureWP_CLI_Disable_Restapi' );
+		WP_CLI::add_command( 'cldsec-wp-security two-factor-authentication', 'CloudSecureWP_CLI_Two_Factor_Authentication' );
 	}
 }
 

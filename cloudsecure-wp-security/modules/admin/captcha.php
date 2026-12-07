@@ -112,7 +112,8 @@ class CloudSecureWP_Admin_CAPTCHA extends CloudSecureWP_Admin_Common {
 			<h1 class="title-block-title">画像認証追加</h1>
 		</div>
 		<div class="title-bottom-text">
-			画像データ上にランダムに表示される文字の入力を求め、一致しなければ次の画面に進めないようにする機能です。
+			各種フォームに画像認証を追加します。画像に表示されたランダムな文字の入力を求め、コメントスパムや不正ログインを抑制します。<br />
+			※本機能を利用するには、PHP拡張ライブラリ「gd」がサーバーにインストールされている必要があります。
 		</div>
 		<?php
 	}

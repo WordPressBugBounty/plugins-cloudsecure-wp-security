@@ -133,6 +133,7 @@
 /* エラーメッセージと完了メッセージ */
 #cloudsecure-wp-security .error-box,
 #cloudsecure-wp-security .success-box,
+#cloudsecure-wp-security .warning-box,
 #cloudsecure-wp-security .info-box {
 	position: relative;
 	margin-bottom: 12px;
@@ -150,12 +151,14 @@
 
 #cloudsecure-wp-security .error-box:last-child,
 #cloudsecure-wp-security .success-box:last-child,
+#cloudsecure-wp-security .warning-box:last-child,
 #cloudsecure-wp-security .info-box:last-child {
 	margin-bottom: 24px;
 }
 
 #cloudsecure-wp-security .error-box::after,
 #cloudsecure-wp-security .success-box::after,
+#cloudsecure-wp-security .warning-box::after,
 #cloudsecure-wp-security .info-box::after {
 	position: absolute;
 	top: 0;
@@ -175,6 +178,49 @@
 
 #cloudsecure-wp-security .info-box::after {
 	background-color: #72aee6;
+}
+
+/* 警告メッセージ（右端のボタンで閉じられる） */
+#cloudsecure-wp-security .warning-box {
+	border-color: #fcf9e8;
+	padding-right: 48px;
+	background-color: #fcf9e8;
+}
+
+#cloudsecure-wp-security .warning-box::after {
+	background-color: #f0b849;
+}
+
+#cloudsecure-wp-security .success-box+.warning-box {
+	margin-top: 20px;
+}
+
+#cloudsecure-wp-security .warning-box-close {
+	position: absolute;
+	top: 50%;
+	right: 16px;
+	margin: 0;
+	border: 0;
+	padding: 0;
+	width: 24px;
+	height: 24px;
+	background: none;
+	color: #1d2327;
+	cursor: pointer;
+	transform: translateY(-50%);
+}
+
+#cloudsecure-wp-security .warning-box-close::before {
+	display: block;
+	font-family: dashicons;
+	font-size: 20px;
+	line-height: 24px;
+	content: "\f335";
+}
+
+#cloudsecure-wp-security .warning-box-close:hover,
+#cloudsecure-wp-security .warning-box-close:focus {
+	color: #d63638;
 }
 
 #cloudsecure-wp-security .error-box.red {
@@ -1155,6 +1201,69 @@ body:not(.toplevel_page_cloudsecurewp) #cloudsecure-wp-security .box-row {
 	background-color: #2088D6 !important;
 	border-color: #2088D6 !important;
 }
+/* 「登録情報をリセット」: 標準のボタンの青い部分を赤にする（太さと背景は WordPress のバージョンで違うため指定して揃える） */
+#two-fa-setting-area .button.button-red-outline {
+	background: #fff;
+	color: #d63638;
+	border-color: #d63638;
+	font-weight: 700;
+}
+#two-fa-setting-area .button.button-red-outline:hover {
+	background: rgba(214, 54, 56, 0.04);
+	color: #b32d2e;
+	border-color: #b32d2e;
+}
+#two-fa-setting-area .button.button-red-outline:focus {
+	background: #fff;
+	color: #d63638;
+	border-color: #d63638;
+	box-shadow: 0 0 0 var(--wp-admin-border-width-focus, 1.5px) #d63638;
+}
+#two-fa-setting-area .button.button-red-outline:active {
+	background: rgba(214, 54, 56, 0.08);
+	color: #b32d2e;
+	border-color: #b32d2e;
+	box-shadow: none;
+}
+/* リセットの確認モーダル */
+#two-fa-setting-area .confirm-modal-content.confirm-modal-danger {
+	max-width: 480px;
+}
+#two-fa-setting-area .confirm-modal-danger .confirm-modal-body {
+	gap: 24px;
+}
+#two-fa-setting-area .confirm-modal-danger .confirm-message-area {
+	gap: 24px;
+}
+#two-fa-setting-area .confirm-modal-danger .confirm-message-body {
+	gap: 16px;
+}
+#two-fa-setting-area .confirm-danger-list {
+	margin: 0;
+	padding-left: 18px;
+	font-size: 13px;
+	list-style: disc;
+}
+#two-fa-setting-area .confirm-danger-list li {
+	margin: 0;
+	line-height: 24px;
+}
+#two-fa-setting-area .button-red {
+	background-color: #d63638 !important;
+	border-color: #d63638 !important;
+	color: #fff !important;
+}
+#two-fa-setting-area .button-red:hover {
+	background-color: #b32d2e !important;
+	border-color: #b32d2e !important;
+}
+#two-fa-setting-area .button-red[disabled] {
+	opacity: 0.5;
+}
+/* 結果を知らせるモーダル: タイトルと本文の間隔 */
+#two-fa-setting-area .confirm-modal-notice .confirm-message-area {
+	gap: 24px;
+}
 /* コンテンツスタイル関連 */
 #cloudsecure-wp-security #two-fa-setting-area .box {
 	margin: 0 !important;
@@ -1507,4 +1616,177 @@ body:not(.toplevel_page_cloudsecurewp) #cloudsecure-wp-security .box-row {
 		gap: 24px;
 		padding: 16px 16px 24px 16px;
 	}
+}
+
+/* 以下 2段階認証ページ: 権限グループごとの種別（必須・任意・無効）と、省略するIPアドレス */
+#cloudsecure-wp-security .role-mode-table {
+	border-collapse: collapse;
+	width: 100%;
+	max-width: 480px;
+}
+
+#cloudsecure-wp-security .role-mode-table th,
+#cloudsecure-wp-security .role-mode-table td {
+	border-bottom: 1px solid #f0f0f1;
+	padding: 7.5px 8px;
+	font-size: 14px;
+	font-weight: 400;
+	line-height: 1.5;
+	text-align: center;
+	vertical-align: middle;
+}
+
+#cloudsecure-wp-security .role-mode-table thead th,
+#cloudsecure-wp-security .role-mode-table thead td {
+	border-bottom-color: #dbdcdd;
+	padding-top: 0;
+}
+
+#cloudsecure-wp-security .role-mode-table tbody th {
+	text-align: left;
+	overflow-wrap: anywhere;
+}
+
+#cloudsecure-wp-security .role-mode-table thead th,
+#cloudsecure-wp-security .role-mode-table tbody td {
+	width: 92px;
+}
+
+/* 表の中のラジオボタンは、丸だけを表示する */
+#cloudsecure-wp-security .role-mode-table .circle-radio+label {
+	display: block;
+	margin: 0 auto;
+	padding-left: 0;
+	width: 18px;
+	height: 18px;
+}
+
+#cloudsecure-wp-security .role-mode-table .circle-radio+label::after {
+	top: 0;
+}
+
+#cloudsecure-wp-security .role-mode-table .circle-radio+label::before {
+	top: 4px;
+}
+
+#cloudsecure-wp-security .role-mode-description {
+	margin: 24px 0 0 0;
+}
+
+/* 狭い画面では、必須・任意・無効の列を詰めて、権限グループ名の幅を確保する（名前が1文字ずつ縦に折り返さないようにする） */
+@media screen and (max-width: 782px) {
+	#cloudsecure-wp-security .role-mode-table th,
+	#cloudsecure-wp-security .role-mode-table td {
+		padding: 10px 4px;
+	}
+
+	#cloudsecure-wp-security .role-mode-table tbody th {
+		min-width: 6em;
+	}
+
+	#cloudsecure-wp-security .role-mode-table thead th,
+	#cloudsecure-wp-security .role-mode-table tbody td {
+		width: 52px;
+	}
+}
+
+#cloudsecure-wp-security .two-fa-skip-ips-textarea {
+	display: block;
+	border: 1px solid #dbdcdd;
+	border-radius: 4px;
+	padding: 8px 12px;
+	width: 100%;
+	height: 128px;
+	font-size: 14px;
+	line-height: 1.5;
+}
+
+#cloudsecure-wp-security .two-fa-skip-ips-description {
+	margin: 12px 0 0 0;
+}
+
+/* ユーザー一覧：2段階認証の登録情報をリセットする確認モーダル */
+.cloudsecurewp-2fa-delete-modal {
+	position: fixed;
+	z-index: 100000;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	left: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	background: rgba(0, 0, 0, .5);
+}
+
+.cloudsecurewp-2fa-delete-box {
+	box-sizing: border-box;
+	margin: 16px;
+	border-radius: 8px;
+	padding: 24px;
+	width: 100%;
+	max-width: 480px;
+	background: #fff;
+	box-shadow: 0 3px 12px rgba(0, 0, 0, .3);
+	font-size: 13px;
+	line-height: 1.55;
+	color: #1d2327;
+}
+
+.cloudsecurewp-2fa-delete-box h2 {
+	margin: 0 0 24px;
+	font-size: 14px;
+	font-weight: 600;
+	line-height: 1.5;
+	color: #1d2327;
+}
+
+.cloudsecurewp-2fa-delete-box p {
+	margin: 0 0 16px;
+	font-size: 13px;
+	line-height: 1.55;
+}
+
+.cloudsecurewp-2fa-delete-box p:last-of-type {
+	margin-bottom: 0;
+}
+
+.cloudsecurewp-2fa-delete-login {
+	word-break: break-all;
+}
+
+.cloudsecurewp-2fa-delete-buttons {
+	display: flex;
+	justify-content: flex-end;
+	gap: 16px;
+	margin-top: 24px;
+}
+
+.cloudsecurewp-2fa-delete-buttons button {
+	border: 0;
+	border-radius: 3px;
+	padding: 0 12px;
+	height: 32px;
+	font-size: 14px;
+	line-height: 32px;
+	color: #fff;
+	cursor: pointer;
+}
+
+.cloudsecurewp-2fa-delete-cancel {
+	background: #b4b9be;
+}
+
+.cloudsecurewp-2fa-delete-cancel:hover,
+.cloudsecurewp-2fa-delete-cancel:focus {
+	background: #a0a5aa;
+}
+
+.cloudsecurewp-2fa-delete-submit {
+	background: #d63638;
+}
+
+.cloudsecurewp-2fa-delete-submit:hover,
+.cloudsecurewp-2fa-delete-submit:focus {
+	background: #b32d2e;
 }

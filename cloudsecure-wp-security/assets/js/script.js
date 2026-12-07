@@ -41,3 +41,17 @@ document.addEventListener(
 		}
 	}
 );
+
+/**
+ * 警告メッセージの「閉じる」ボタンの処理
+ */
+document.addEventListener(
+	'click',
+	function(event)
+	{
+		let closeButton = event.target && event.target.closest ? event.target.closest( '#cloudsecure-wp-security .warning-box-close' ) : null;
+		if ( closeButton && closeButton.parentNode && closeButton.parentNode.parentNode ) {
+			closeButton.parentNode.parentNode.removeChild( closeButton.parentNode );
+		}
+	}
+);

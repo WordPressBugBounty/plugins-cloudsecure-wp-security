@@ -123,9 +123,8 @@ class CloudSecureWP_Admin_Rename_Login_Page extends CloudSecureWP_Admin_Common {
 			<h1 class="title-block-title">ログインURL変更</h1>
 		</div>
 		<div class="title-bottom-text">
-			ログインURL（wp-login.php）を変更します。<br />
-			半角英小文字、半角数字、ハイフン、アンダースコアのいずれかを使用し、4文字以上12文字以下でお好みの名前（文字列）に設定できます。<br />
-			<strong>※この機能を使用するには「mod_rewrite」がサーバーにロードされている必要があります。</strong>
+			標準のログインURL（wp-login.php）を、任意のログインURLに変更し、機械的なログイン攻撃のリスクを低減します。<br />
+			※本機能を利用するには「mod_rewrite」が有効になっている必要があります。
 		</div>
 		<?php
 	}

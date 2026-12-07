@@ -109,9 +109,7 @@ class CloudSecureWP_Admin_Disable_RESTAPI extends CloudSecureWP_Admin_Common {
 			<h1 class="title-block-title">REST API無効化</h1>
 		</div>
 		<div class="title-bottom-text">
-			REST APIの悪用を防ぐため、機能自体を無効化します。<br />
-			デフォルトでは「oEmbed」「Contact Form 7」「Akismet」を除外リストに設定しています。<br />
-			<strong>※上記プラグインが正常に機能しない可能性があるため。</strong>
+			REST API機能を無効化し、外部からの不正操作による情報漏えいを防ぎます。
 		</div>
 		<?php
 	}

@@ -94,7 +94,8 @@ class CloudSecureWP_Admin_Login_Notification extends CloudSecureWP_Admin_Common 
 			<h1 class="title-block-title">ログイン通知</h1>
 		</div>
 		<div class="title-bottom-text">
-			ログインがあったとき、ユーザーにメールで通知します。
+			WordPressのログインページからログインがあったとき、ユーザーにメールで通知します。<br />
+			※XML-RPC経由のログインは、本機能の通知対象外です。
 		</div>
 		<?php
 	}
@@ -113,7 +114,7 @@ class CloudSecureWP_Admin_Login_Notification extends CloudSecureWP_Admin_Common 
 				<div class="box-bottom">
 					<div class="box-row flex-start">
 						<div class="box-row-title not-label pt-12">
-							サブジェクト
+							件名
 						</div>
 						<div class="box-row-content">
 							<input style="width:100%;" type="text" name="login_notification_subject" value="<?php echo esc_attr( sanitize_text_field( $this->datas['login_notification_subject'] ) ); ?>" />

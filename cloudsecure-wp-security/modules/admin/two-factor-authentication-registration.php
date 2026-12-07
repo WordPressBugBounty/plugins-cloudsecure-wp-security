@@ -30,10 +30,35 @@ class CloudSecureWP_Admin_Two_Factor_Authentication_Registration extends CloudSe
 	 * @var string
 	 */
 	private $mail_address;
+	/**
+	 * ユーザーに適用される区分（必須・任意・無効）
+	 *
+	 * @var string
+	 */
+	private $role_mode;
+	/**
+	 * 区分が「無効」で設定済みのユーザー（登録情報の確認とリセットだけができる）かどうか
+	 *
+	 * @var bool
+	 */
+	private $is_out_of_scope = false;
+
+	// 「2段階認証」の行に表示する、区分ごとの説明
+	private const MODE_DESCRIPTIONS = array(
+		CloudSecureWP_Two_Factor_Authentication::ROLE_MODE_REQUIRED => 'ログイン時に毎回2段階認証が行われます。',
+		CloudSecureWP_Two_Factor_Authentication::ROLE_MODE_OPTIONAL => '認証方法を設定した場合のみ、ログイン時に2段階認証が行われます。',
+		CloudSecureWP_Two_Factor_Authentication::ROLE_MODE_DISABLED => 'ログイン時に2段階認証は行われません。再び有効になると、設定済の認証方法で2段階認証が行われます。',
+	);
 
 	function __construct( array $info, CloudSecureWP_Two_Factor_Authentication $two_factor_authentication ) {
 		parent::__construct( $info );
 		$this->two_factor_authentication = $two_factor_authentication;
+
+		// メニューの登録条件と同じ判定を、画面の表示でも行う
+		if ( ! $two_factor_authentication->is_enabled() || ! $two_factor_authentication->can_view_registration( wp_get_current_user() ) ) {
+			wp_die( 'この画面を表示する権限がありません。', '', array( 'response' => 403 ) );
+		}
+
 		$this->prepare_view_data();
 		$this->render();
 	}
@@ -42,7 +67,12 @@ class CloudSecureWP_Admin_Two_Factor_Authentication_Registration extends CloudSe
 	 * 画面表示用のデータを準備
 	 */
 	public function prepare_view_data(): void {
-		$user_id   = get_current_user_id();
+		$user    = wp_get_current_user();
+		$user_id = (int) $user->ID;
+
+		$this->role_mode       = $this->two_factor_authentication->get_user_role_mode( $user );
+		$this->is_out_of_scope = ! $this->two_factor_authentication->can_setup_registration( $user );
+
 		$auth_info = $this->two_factor_authentication->get_2fa_auth_info( $user_id );
 
 		$this->auth_method            = $this->two_factor_authentication::USER_AUTH_METHOD_NONE;
@@ -85,13 +115,293 @@ class CloudSecureWP_Admin_Two_Factor_Authentication_Registration extends CloudSe
 		<div class="title-block mb-12">
 			<h1 class="title-block-title">2段階認証の設定</h1>
 			<p class="title-block-small-text">この機能のマニュアルは<a class="title-block-link" target="_blank"
-																href="https://wpplugin.cloudsecure.ne.jp/cloudsecure_wp_security/two_factor_authentication.php">こちら</a>
+																href="https://wpplugin.cloudsecure.ne.jp/manual/two_factor_authentication_user.php">こちら</a>
 			</p>
 		</div>
 		<div class="title-bottom-text">
-			2段階認証に使用する認証方法を設定します。<br />
-			Google Authenticator またはメール認証のいずれかを使用できます。
+			<?php if ( $this->is_out_of_scope ) : ?>
+				現在は設定の変更ができません。登録情報の確認およびリセットのみ行えます。
+			<?php else : ?>
+				2段階認証に使用する認証方法を設定します。<br />
+				Google Authenticator またはメール認証のいずれかを使用できます。
+			<?php endif; ?>
 		</div>
+		<?php
+	}
+
+	/**
+	 * 認証方法の表示名
+	 *
+	 * @return string
+	 */
+	private function get_auth_method_label(): string {
+		if ( $this->auth_method === $this->two_factor_authentication::USER_AUTH_METHOD_APP ) {
+			return 'Authenticatorアプリ';
+		}
+		if ( $this->auth_method === $this->two_factor_authentication::USER_AUTH_METHOD_EMAIL ) {
+			return 'メール認証';
+		}
+		return '未設定';
+	}
+
+	/**
+	 * 「2段階認証」の行（ユーザーに適用される区分と、その説明）
+	 */
+	private function role_mode_row(): void {
+		?>
+					<div class="box-row flex-start">
+						<div class="box-row-title not-label">
+							<label>2段階認証</label>
+						</div>
+						<div class="box-row-content">
+							<div id="role-mode-status" class="status-area" data-role-mode="<?php echo esc_attr( $this->role_mode ); ?>">
+								<div class="status-area-text">
+									<p class="status-text"><?php echo esc_html( CloudSecureWP_Two_Factor_Authentication::MODE_LABELS[ $this->role_mode ] ); ?></p><br />
+									<p class="description"><?php echo esc_html( self::MODE_DESCRIPTIONS[ $this->role_mode ] ); ?></p>
+								</div>
+							</div>
+						</div>
+					</div>
+		<?php
+	}
+
+	/**
+	 * ページコンテンツ（区分が「無効」で設定済みのユーザー: 登録情報の確認とリセットだけ）
+	 */
+	private function page_out_of_scope(): void {
+		?>
+		<div id="two-fa-setting-area">
+			<div class="box">
+				<div class="box-bottom">
+					<?php $this->role_mode_row(); ?>
+					<div class="box-row">
+						<div class="box-row-title not-label">
+							<label>認証方法</label>
+						</div>
+						<div class="box-row-content">
+							<div id="auth-method-status" class="status-area" data-auth-method="<?php echo esc_attr( $this->auth_method ); ?>">
+								<div class="status-area-text">
+									<p class="status-text"><?php echo esc_html( $this->get_auth_method_label() ); ?></p>
+								</div>
+								<button type="button" class="status-area-btn button" disabled>設定を変更</button>
+							</div>
+						</div>
+					</div>
+					<div class="box-row">
+						<div class="box-row-title not-label">
+							<label>リカバリーコード</label>
+							<div class="description-recovery-code">
+								<p class="description-text">デバイス紛失時などの緊急時、<br class="pc-only">認証代わりに使用できるコードです。</p>
+							</div>
+						</div>
+						<div class="box-row-content">
+							<div id="recovery-code-status" class="status-area" data-is-registered-recovery="<?php echo esc_attr( $this->is_registered_recovery ? 1 : 0 ); ?>">
+								<div class="status-area-text">
+									<?php if ( $this->is_registered_recovery ) : ?>
+										<p class="status-text">生成済み（残り<?php echo esc_html( $this->recovery_cnt ); ?>個）</p>
+									<?php else : ?>
+										<div class="status-not-registered-back-none status-area-text">
+											<span class="dashicons dashicons-warning"></span>
+											<p class="status-text">未生成</p>
+										</div>
+									<?php endif; ?>
+								</div>
+								<button type="button" class="status-area-btn button" disabled><?php echo ( $this->is_registered_recovery ? '再生成' : '生成' ); ?></button>
+							</div>
+						</div>
+					</div>
+					<div class="box-row flex-start">
+						<div class="box-row-title not-label">
+							<label>登録情報のリセット</label>
+						</div>
+						<div class="box-row-content">
+							<div class="status-area">
+								<div class="status-area-text">
+									<p class="status-text">設定済みの登録情報（認証方法・リカバリーコード）をリセットします。</p><br />
+									<p class="description">
+										端末の機種変更などに伴い、認証方法を再設定する際にご利用ください。<a class="title-block-link" target="_blank" href="https://wpplugin.cloudsecure.ne.jp/manual/two_factor_authentication_user#section-7">詳細はこちら</a>
+									</p>
+								</div>
+								<button id="reset-registration" type="button" class="status-area-btn button button-red-outline">登録情報をリセット</button>
+							</div>
+						</div>
+					</div>
+				</div>
+			</div>
+
+			<!-- 確認モーダル -->
+			<div id="confirm-modal" class="confirm-modal" style="display: none;">
+				<div class="confirm-modal-content confirm-modal-danger">
+					<div class="confirm-modal-body">
+						<div class="confirm-message-area">
+							<h2 id="confirm-message-title">以下の登録情報をリセットしますか？</h2>
+							<div id="confirm-message-body" class="confirm-message-body">
+								<ul class="confirm-danger-list">
+									<li>認証方法（<?php echo esc_html( $this->get_auth_method_label() ); ?>）</li>
+									<?php if ( $this->is_registered_recovery ) : ?>
+										<li>リカバリーコード（残り<?php echo esc_html( $this->recovery_cnt ); ?>個）</li>
+									<?php endif; ?>
+								</ul>
+								<p class="modal-text">サイトの管理者によって2段階認証が「必須」または「任意」に変更された場合、2段階認証を利用するには認証方法の再設定が必要になります。</p>
+							</div>
+						</div>
+						<div id="confirm-modal-btn" class="modal-btn-area-end">
+							<button type="button" id="confirm-modal-cancel" class="button button-gray modal-close style-cancel">キャンセル</button>
+							<button type="button" id="confirm-modal-ok" class="button button-red style-next">リセットする</button>
+						</div>
+					</div>
+				</div>
+			</div>
+			<?php
+			$this->notice_modal(
+				'reset-denied',
+				'登録情報をリセットできませんでした',
+				array(
+					'サイトの管理者によって2段階認証が「{mode}」に変更されたため、登録情報をリセットできませんでした。',
+					'次回ログイン時から、設定済みの認証方法で2段階認証が行われます。',
+				),
+				'閉じる'
+			);
+			wp_nonce_field( $this->two_factor_authentication->get_feature_key() . '_reset_csrf', 'reset-nonce', false );
+			?>
+			<input type="hidden" id="ajax-url" value="<?php echo esc_url( admin_url( 'admin-ajax.php' ) ); ?>" />
+		</div>
+		<script type="text/javascript">
+			(function () {
+				const openButton   = document.getElementById('reset-registration');
+				const confirmModal = document.getElementById('confirm-modal');
+				const okButton     = document.getElementById('confirm-modal-ok');
+				const deniedModal  = document.getElementById('reset-denied-modal');
+				const deniedClose  = document.getElementById('reset-denied-close');
+				const deniedMode   = document.getElementById('reset-denied-mode');
+				const messageError = 'エラーが発生しました。しばらく待ってから再度お試しください。';
+				const dashboardUrl = '<?php echo esc_js( admin_url() ); ?>';
+
+				function closeConfirm() {
+					confirmModal.style.display    = 'none';
+					document.body.style.overflowY = '';
+				}
+				// 失敗したときは、設定画面を表示し直して画面上部にエラーを表示する
+				function reloadPageWithError() {
+					const form  = document.createElement('form');
+					form.method = 'POST';
+					form.action = window.location.href;
+
+					const input = document.createElement('input');
+					input.type  = 'hidden';
+					input.name  = 'error';
+					input.value = messageError;
+
+					form.appendChild(input);
+					document.body.appendChild(form);
+					form.submit();
+				}
+				// 区分が「必須」「任意」に変わっていてリセットできなかったとき
+				function openDenied(mode) {
+					deniedMode.textContent        = mode;
+					confirmModal.style.display    = 'none';
+					deniedModal.style.display     = 'block';
+					document.body.style.overflowY = 'hidden';
+				}
+
+				openButton.addEventListener('click', function () {
+					confirmModal.style.display    = 'block';
+					document.body.style.overflowY = 'hidden';
+				});
+				confirmModal.querySelectorAll('.modal-close').forEach(function (el) {
+					el.addEventListener('click', closeConfirm);
+				});
+				deniedClose.addEventListener('click', function () {
+					deniedClose.disabled = true;
+					window.location.href = window.location.href.split('#')[0];
+				});
+				okButton.addEventListener('click', function () {
+					confirmModal.querySelectorAll('button').forEach(function (btn) {
+						btn.disabled = true;
+					});
+
+					jQuery.ajax({
+						url: document.getElementById('ajax-url').value,
+						type: 'POST',
+						data: {
+							action: 'cloudsecurewp_reset_registration',
+							nonce: document.getElementById('reset-nonce').value
+						}
+					})
+					.done(function (response) {
+						const data = (response && response.data) ? response.data : {};
+						if (response && response.success) {
+							window.location.href = data.redirect || dashboardUrl;
+						} else if (data.code === 'in_scope' && typeof data.mode === 'string') {
+							openDenied(data.mode);
+						} else {
+							reloadPageWithError();
+						}
+					})
+					.fail(function () {
+						reloadPageWithError();
+					});
+				});
+			})();
+		</script>
+		<?php
+	}
+
+	/**
+	 * 設定・変更・リカバリーコードの生成の途中で、区分が「無効」に変わっていたときのモーダル
+	 */
+	private function out_of_scope_modals(): void {
+		$this->notice_modal(
+			'setup-denied',
+			'認証方法の設定を完了できませんでした',
+			array(
+				'サイトの管理者によって2段階認証が「無効」に変更されたため、変更を完了できませんでした。',
+				'ログイン時に2段階認証は行われません。',
+			),
+			'ダッシュボードへ'
+		);
+		$this->notice_modal(
+			'change-denied',
+			'認証方法の変更を完了できませんでした',
+			array( 'サイトの管理者によって2段階認証が「無効」に変更されたため、変更を完了できませんでした。' ),
+			'閉じる'
+		);
+		$this->notice_modal(
+			'recovery-denied',
+			'リカバリーコードの生成を完了できませんでした',
+			array( 'サイトの管理者によって2段階認証が「無効」に変更されました。無効の間は、リカバリーコードを生成できません。' ),
+			'閉じる'
+		);
+	}
+
+	/**
+	 * 結果を知らせるモーダル（タイトル・本文・ボタン1つ）を非表示で出力
+	 * 本文の {mode} は、区分の名前を入れる要素（id は {$id_prefix}-mode）に置き換える
+	 *
+	 * @param string   $id_prefix    id の接頭辞
+	 * @param string   $title        タイトル
+	 * @param string[] $lines        本文（1要素が1行）
+	 * @param string   $button_label ボタンの文言
+	 */
+	private function notice_modal( string $id_prefix, string $title, array $lines, string $button_label ): void {
+		$body = implode( '<br />', array_map( 'esc_html', $lines ) );
+		$body = str_replace( '{mode}', '<span id="' . esc_attr( $id_prefix ) . '-mode"></span>', $body );
+		?>
+			<div id="<?php echo esc_attr( $id_prefix ); ?>-modal" class="confirm-modal" style="display: none;" role="alertdialog" aria-modal="true" aria-labelledby="<?php echo esc_attr( $id_prefix ); ?>-title">
+				<div class="confirm-modal-content confirm-modal-notice">
+					<div class="confirm-modal-body">
+						<div class="confirm-message-area">
+							<h2 id="<?php echo esc_attr( $id_prefix ); ?>-title"><?php echo esc_html( $title ); ?></h2>
+							<div class="confirm-message-body">
+								<p class="modal-text"><?php echo wp_kses( $body, array( 'br' => array(), 'span' => array( 'id' => array() ) ) ); ?></p>
+							</div>
+						</div>
+						<div class="modal-btn-area-end">
+							<button type="button" id="<?php echo esc_attr( $id_prefix ); ?>-close" class="button button-blue"><?php echo esc_html( $button_label ); ?></button>
+						</div>
+					</div>
+				</div>
+			</div>
 		<?php
 	}
 
@@ -99,13 +409,18 @@ class CloudSecureWP_Admin_Two_Factor_Authentication_Registration extends CloudSe
 	 * ページコンテンツ
 	 */
 	protected function page(): void {
+		if ( $this->is_out_of_scope ) {
+			$this->page_out_of_scope();
+			return;
+		}
 		?>
 		<div id="two-fa-setting-area">
 			<div class="box">
 				<div class="box-bottom">
+					<?php $this->role_mode_row(); ?>
 					<div class="box-row">
 						<div class="box-row-title not-label">
-							<label for="key">設定方法</label>
+							<label for="key">認証方法</label>
 						</div>
 						<div class="box-row-content">
 							<div id="auth-method-status" class="status-area" data-auth-method="<?php echo esc_attr( $this->auth_method ); ?>">
@@ -195,6 +510,8 @@ class CloudSecureWP_Admin_Two_Factor_Authentication_Registration extends CloudSe
 				</div>
 			</div>
 
+			<?php $this->out_of_scope_modals(); ?>
+
 			<?php $this->nonce_wp( $this->two_factor_authentication->get_feature_key() ); ?>
 			<input type="hidden" id="ajax-url" value="<?php echo esc_url( admin_url( 'admin-ajax.php' ) ); ?>" />
 		</div>
@@ -239,7 +556,7 @@ class CloudSecureWP_Admin_Two_Factor_Authentication_Registration extends CloudSe
 				</div>
 				<div class="setup-key-section">
 					<div class="generate-key-section" style="text-align: left;">
-						<p class="modal-text">セットアップキー：<span id="setup_key_display"></span></p>
+						<p class="modal-text">セットアップキー<br /><span id="setup_key_display"></span></p>
 						<p class="modal-text"><a href="#" id="regenerate-key"><span class="dashicons dashicons-update"></span><span class="regenerate-key-text">新しいキーを生成</span></a></p>
 					</div>
 					<div class="input-code-section">
@@ -283,7 +600,7 @@ class CloudSecureWP_Admin_Two_Factor_Authentication_Registration extends CloudSe
 		<template id="suggest-recovery-modal">
 			<div class="status-registered-back-none">
 				<span class="dashicons dashicons-yes-alt"></span>
-				<p class="h2-text"><strong>2段階認証が有効になりました。</strong></p>
+				<p class="h2-text"><strong>認証方法の設定が完了しました。</strong></p>
 			</div>
 			<div class="recovery-text-area">
 				<p class="modal-text">続けて、<strong>リカバリーコードを生成し、安全な場所に保管してください。</strong></p>
@@ -352,6 +669,7 @@ class CloudSecureWP_Admin_Two_Factor_Authentication_Registration extends CloudSe
 			const messageEmailCodeInvalid = '認証に失敗しました。認証コードが間違っているか、有効期限が切れています。';
 			const messageEmailSent        = '認証コードを再送信しました。メールをご確認ください。';
 			const messageQRCodeError      = 'QRコードの生成に失敗しました。セットアップキーを手動で入力してください。';
+			const dashboardUrl            = '<?php echo esc_js( admin_url() ); ?>';
 			const ajaxUrl                 = document.getElementById('ajax-url').value;
 
 			let emailSentTime    = null;
@@ -440,6 +758,32 @@ class CloudSecureWP_Admin_Two_Factor_Authentication_Registration extends CloudSe
 				form.appendChild(inputError);
 				document.body.appendChild(form);
 				form.submit();
+			}
+			// AJAX の失敗の応答が「区分が無効に変わっていた」かどうか
+			function isOutOfScope(response) {
+				return !!(response && response.data && response.data.code === 'out_of_scope');
+			}
+			// 途中で区分が「無効」に変わっていたとき: 開いているモーダルを閉じて、結果を知らせるモーダルを出す
+			// 未設定ならダッシュボードへ移動し、設定済みなら設定画面を読み込み直す
+			function handleOutOfScope(data, isRecovery) {
+				const registered = !!(data && data.registered);
+				const prefix     = !registered ? 'setup-denied' : (isRecovery ? 'recovery-denied' : 'change-denied');
+				const modal      = document.getElementById(prefix + '-modal');
+				const button     = document.getElementById(prefix + '-close');
+				const url        = registered ? window.location.href.split('#')[0] : dashboardUrl;
+
+				if (countdownTimeout) {
+					clearTimeout(countdownTimeout);
+					countdownTimeout = null;
+				}
+				closeConfirmModal();
+				closeSettingModal();
+				modal.style.display = 'block';
+				document.body.style.overflowY = 'hidden';
+				button.addEventListener('click', function () {
+					button.disabled      = true;
+					window.location.href = url;
+				}, { once: true });
 			}
 			// モーダル内にメッセージ表示処理
 			function showModalMessage(message) {
@@ -601,8 +945,10 @@ class CloudSecureWP_Admin_Two_Factor_Authentication_Registration extends CloudSe
 								enableModalButtons();
 							}
 						}, 100);
+					} else if (isOutOfScope(response)) {
+						handleOutOfScope(response.data);
 					} else {
-						reloadPageWithMessage('', messageError);												
+						reloadPageWithMessage('', messageError);
 					}
 					return;
 				})
@@ -645,6 +991,8 @@ class CloudSecureWP_Admin_Two_Factor_Authentication_Registration extends CloudSe
 							displayQRCode(base32Key);
 							enableModalButtons();
 						}, 100);
+					} else if (isOutOfScope(response)) {
+						handleOutOfScope(response.data);
 					} else {
 						reloadPageWithMessage('', messageError);
 					}
@@ -703,7 +1051,10 @@ class CloudSecureWP_Admin_Two_Factor_Authentication_Registration extends CloudSe
 								openSuggestRecoveryModal();
 								enableModalButtons();
 							}
-							return;						
+							return;
+						} else if (isOutOfScope(response)) {
+							handleOutOfScope(response.data);
+							return;
 						} else {
 							if (method === 'app') {
 								showModalError(messageAppCodeInvalid);
@@ -745,6 +1096,9 @@ class CloudSecureWP_Admin_Two_Factor_Authentication_Registration extends CloudSe
 						closeConfirmModal();
 						openRecoveryCodesSuccessModal(response.data.codes);
 						enableModalButtons();
+						return;
+					} else if (isOutOfScope(response)) {
+						handleOutOfScope(response.data, true);
 						return;
 					} else {
 						// 失敗時のリカバリーコードモーダルを表示
@@ -1076,7 +1430,9 @@ class CloudSecureWP_Admin_Two_Factor_Authentication_Registration extends CloudSe
 							generateSecretKey(true);
 						}
 						// メール認証コード再送信リンクイベント付与
-						if (resendEmailBtn) {
+						if (resendEmailBtn && 'resend-email-code-inactive' !== resendEmailBtn.className) {
+							// 応答が返るまでの間に続けて押されないよう、先に押せない状態にする
+							resendEmailBtn.className = 'resend-email-code-inactive';
 							generateSecretKeyAndsendEmail(true);
 						}
 						// リカバリーコードコピーイベント付与

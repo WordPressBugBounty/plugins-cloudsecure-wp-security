@@ -150,11 +150,14 @@ class CloudSecureWP_Login_Log extends CloudSecureWP_Common {
 	public function wp_login_failed( $user_login, $error = null ) {
 		$ip = $this->get_client_ip();
 
-		if ( is_wp_error( $error ) && $error->get_error_code() === 'xmlrpc_login_denied' ) {
+		if ( $this->disable_login->is_uncounted_denial( $user_login, $error ) ) {
 			$status = self::LOGIN_STATUS_DISABLED;
 		} else {
 			$status = $this->disable_login->get_login_status();
 		}
+
+		// 同じリクエスト内の次のログイン失敗に持ち越さない
+		$this->disable_login->clear_uncounted_denial();
 
 		$method = $this->is_xmlrpc() ? self::METHOD_XMLRPC : self::METHOD_PAGE;
 		$this->write_log( $user_login, $ip, $status, $method );

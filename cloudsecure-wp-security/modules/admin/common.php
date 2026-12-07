@@ -9,6 +9,7 @@ class CloudSecureWP_Admin_Common extends CloudSecureWP_Common {
 	protected $messages;
 	protected $errors;
 	protected $important_messages;
+	protected $warning_messages;
 	public const TF_VALIES = array( 't', 'f' );
 	private $allowed_notice_html;
 
@@ -18,6 +19,7 @@ class CloudSecureWP_Admin_Common extends CloudSecureWP_Common {
 		$this->messages           = array();
 		$this->errors             = array();
 		$this->important_messages = array();
+		$this->warning_messages   = array();
 	}
 
 	/**
@@ -78,6 +80,20 @@ class CloudSecureWP_Admin_Common extends CloudSecureWP_Common {
 	}
 
 	/**
+	 * 警告メッセージ表示（右端のボタンで閉じられる）
+	 *
+	 * @param array $messages
+	 * @return string
+	 */
+	protected function get_warning_notices( array $messages ): string {
+		if ( ! empty( $messages ) ) {
+			$view_lines = $this->get_message_view_lines( $messages );
+			return '<div class="warning-box">' . $view_lines . '<button type="button" class="warning-box-close" aria-label="この通知を閉じる"></button></div>';
+		}
+		return '';
+	}
+
+	/**
 	 * submitボタン取得
 	 *
 	 * @param string $view_text
@@ -127,15 +143,20 @@ class CloudSecureWP_Admin_Common extends CloudSecureWP_Common {
 	 */
 	protected function render(): void {
 		$this->allowed_notice_html = array(
-			'div' => array(
+			'div'    => array(
 				'id'    => array(),
 				'class' => array(),
 			),
-			'a'   => array(
+			'a'      => array(
 				'href'   => array(),
 				'target' => array(),
 			),
-			'br'  => array(),
+			'br'     => array(),
+			'button' => array(
+				'type'       => array(),
+				'class'      => array(),
+				'aria-label' => array(),
+			),
 		);
 
 		wp_enqueue_script( 'cloudsecurewp', $this->info['plugin_url'] . 'assets/js/script.js', array(), $this->info['version'] );
@@ -158,6 +179,10 @@ class CloudSecureWP_Admin_Common extends CloudSecureWP_Common {
 
 		if ( ! empty( $this->important_messages ) ) {
 			print( wp_kses( $this->get_important_message_notices( $this->important_messages ), $this->allowed_notice_html ) );
+		}
+
+		if ( ! empty( $this->warning_messages ) ) {
+			print( wp_kses( $this->get_warning_notices( $this->warning_messages ), $this->allowed_notice_html ) );
 		}
 
 		if ( ! empty( $this->errors ) ) {

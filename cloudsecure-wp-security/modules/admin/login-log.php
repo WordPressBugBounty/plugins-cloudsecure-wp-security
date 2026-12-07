@@ -79,7 +79,7 @@ class CloudSecureWP_Admin_Login_Log extends CloudSecureWP_Admin_Common {
 					<h1 class="title-block-title">ログイン履歴</h1>
 				</div>
 				<div class="title-bottom-text">
-					管理画面にログインした履歴を表示します。
+					ログインページやXML-RPC経由で行われたログイン試行（成功・失敗・無効）の記録を一覧で確認できます。
 				</div>
 		<?php
 	}

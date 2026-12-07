@@ -117,6 +117,7 @@ abstract class CloudSecureWP_CLI_Base extends WP_CLI_Command {
 	 */
 	protected const SPECIAL_SETTING_KEYS = array(
 		'TWO_FACTOR_ENABLED_ROLES'        => 'enabled_roles',
+		'TWO_FACTOR_REQUIRED_ROLES'       => 'required_roles',
 		'TWO_FACTOR_USER_REGISTRATIONS'   => 'user_registrations',
 		'SERVER_ERROR_EMAIL_NOTIFICATION' => 'email_notification',
 	);
@@ -140,7 +141,7 @@ abstract class CloudSecureWP_CLI_Base extends WP_CLI_Command {
 		'array' => array(
 			'restrict-admin-page'       => array( 'paths' ),
 			'disable-restapi'           => array( 'exclude' ),
-			'two-factor-authentication' => array( 'enabled_roles' ),
+			'two-factor-authentication' => array( 'enabled_roles', 'required_roles', 'skip_ips' ),
 		),
 		'boolean' => array(
 			'rename-login-page'         => array( 'disable_redirect' ),
@@ -690,9 +691,16 @@ abstract class CloudSecureWP_CLI_Base extends WP_CLI_Command {
 			return;
 		}
 
-		$all_roles                      = array_keys( $wp_roles->roles );
-		$enabled_roles                  = get_option( self::WORDPRESS_OPTION_NAMES['TWO_FACTOR_ROLES'], $all_roles );
-		$configuration['enabled_roles'] = implode( ',', $enabled_roles );
+		// 未保存時の既定値は2段階認証本体の get_enabled_roles() に一元化しているため、本体のメソッドだけを使う（get_option() を直接呼ばない）
+		$two_factor_instance = $this->get_feature_instance( 'two-factor-authentication' );
+		if ( $two_factor_instance && method_exists( $two_factor_instance, 'get_enabled_roles' ) ) {
+			$configuration['enabled_roles'] = implode( ',', $two_factor_instance->get_enabled_roles() );
+		}
+
+		// 「必須」の権限グループ（有効な権限グループのうち、設定を必須にしているもの）
+		if ( $two_factor_instance && method_exists( $two_factor_instance, 'get_required_roles' ) ) {
+			$configuration['required_roles'] = implode( ',', array_keys( $two_factor_instance->get_required_roles() ) );
+		}
 
 		// ユーザーの認証キー登録状況を取得（statusコマンドの場合）
 		$configuration['user_registrations'] = $this->get_two_factor_user_registrations();
@@ -716,11 +724,9 @@ abstract class CloudSecureWP_CLI_Base extends WP_CLI_Command {
 		$two_factor_instance = $this->get_feature_instance( 'two-factor-authentication' );
 
 			foreach ( $users as $user ) {
-				if ( $two_factor_instance && method_exists( $two_factor_instance, 'show_2factor_state_2user_list' ) ) {
-					$status = $two_factor_instance->show_2factor_state_2user_list( '', 'is_2factor', $user->ID );
-
-					// "設定済"→1、"未設定"→0 で出力
-					$status_num      = ( $status === '設定済' ) ? '1' : '0';
+				if ( $two_factor_instance && method_exists( $two_factor_instance, 'is_2fa_registered' ) ) {
+					// 設定済→1、未設定→0 で出力（権限グループの種別に関係なく、登録の有無を出力する）
+					$status_num      = $two_factor_instance->is_2fa_registered( (int) $user->ID, true ) ? '1' : '0';
 					$registrations[] = $user->user_login . ':' . $status_num;
 				}
 			}

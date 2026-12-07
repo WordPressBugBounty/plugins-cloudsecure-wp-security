@@ -70,7 +70,7 @@ class CloudSecureWP_Admin_Disable_Author_Query extends CloudSecureWP_Admin_Commo
 			<h1 class="title-block-title">ユーザー名漏えい防止</h1>
 		</div>
 		<div class="title-bottom-text">
-			「?author=数字」でのアクセスによるユーザー名の漏えいを防止します。
+			「?author=数字」による投稿者アーカイブへのアクセスを制限し、ユーザー名の漏えいを防ぎます。
 		</div>
 		<?php
 	}
