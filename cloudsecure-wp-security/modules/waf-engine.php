@@ -455,19 +455,31 @@ class CloudSecureWP_Waf_Engine extends CloudSecureWP_Common {
 	 */
 	public function parse_array( $name, $array ) {
 		$parsed_array = array();
+		$this->flatten_array( $name, $array, $parsed_array );
 
+		return $parsed_array;
+	}
+
+
+	/**
+	 * ネストした配列を平坦化し、結果の配列に直接書き足す
+	 *
+	 * @param string $name
+	 * @param array  $array
+	 * @param array  $parsed_array
+	 * @return void
+	 */
+	private function flatten_array( $name, $array, array &$parsed_array ): void {
 		foreach ( $array as $key => $val ) {
+			$parsed_array_key = $name . '[' . $key . ']';
+
 			if ( is_array( $val ) ) {
-				$tmp_name         = $name . '[' . $key . ']';
-				$tmp_parsed_array = $this->parse_array( $tmp_name, $val );
-				$parsed_array     = array_merge( $parsed_array, $tmp_parsed_array );
+				$this->flatten_array( $parsed_array_key, $val, $parsed_array );
 
 			} else {
-				$parsed_array_key                  = $name . '[' . $key . ']';
 				$parsed_array[ $parsed_array_key ] = $val ?? '';
 			}
 		}
-		return $parsed_array;
 	}
 
 

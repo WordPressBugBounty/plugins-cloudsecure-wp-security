@@ -2,8 +2,8 @@
 Contributors: xserverjp, cloudsecure
 Tags: security, login lock, brute force, anti-spam, waf
 Requires at least: 5.3.15
-Tested up to: 7.1
-Stable tag: 1.4.20
+Tested up to: 7.2
+Stable tag: 1.4.21
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -108,8 +108,14 @@ CloudSecure WP Securityは、管理画面とログインURLをサイバー攻撃
 1. ダッシュボード：各機能の有効／無効の状態をひと目で確認できます
 2. ログイン無効化：短期間にログイン失敗が続いたアクセス元からのログインを、一定時間無効化できます
 3. ログインURL変更：標準のログインURLを任意のURLに変更できます
+4. ログインエラーメッセージ統一：ログインエラーの理由にかかわらず同一のメッセージを表示します
+5. シンプルWAF：WordPressへの代表的な攻撃を検知するとアクセスを遮断し、履歴の記録・メール通知を行います
 
 == Changelog ==
+
+= 1.4.21（2026.12.09） =
+* WordPress7.2をサポート
+* 軽微な修正
 
 = 1.4.20（2026.12.07） =
 * 2段階認証機能に権限グループごとの「必須」設定を追加
@@ -119,6 +125,7 @@ CloudSecure WP Securityは、管理画面とログインURLをサイバー攻撃
 
 = 1.4.19（2026.11.13） =
 * 画像認証追加機能で新規ユーザー登録時の本人宛てメールが送信されない不具合を修正
+* ご案内：上記の不具合によりパスワード設定のメールを受け取れなかったユーザーは、WordPress 標準のログイン画面の「パスワードをお忘れですか ?」からパスワードを再設定することでログインできます。
 
 = 1.4.18（2026.10.14） =
 * シンプルWAF機能の特定のリクエストに対する処理を改善
